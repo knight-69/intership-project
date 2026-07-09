@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Travel Itinerary Builder</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
+    
+    <style>
+        /* =========================================
+           CSS STYLING & PREMIUM LAYOUT
+           ========================================= */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        
+        body { display: flex; height: 100vh; overflow: hidden; background: #000; color: #fff; }
+
+    
+        /* Left Panel - Glassmorphism */
+        .left-panel {
+            width: 35%; min-width: 380px; padding: 40px; overflow-y: auto; z-index: 10;
+            background: rgba(15, 20, 30, 0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-right: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 10px 0 30px rgba(0,0,0,0.8);
+        }
+
+        .left-panel h1 { color: #4facfe; margin-bottom: 8px; font-size: 32px; font-weight: 600; letter-spacing: -0.5px; }
+        .left-panel p { color: #a0aab2; margin-bottom: 35px; font-size: 14px; font-weight: 300; letter-spacing: 0.3px; }
+
+        .form-group { margin-bottom: 24px; }
+        label { display: block; margin-bottom: 8px; font-weight: 400; color: #d1d5db; font-size: 13px; text-transform: uppercase; }
+        
+        input, select, textarea {
+            width: 100%; padding: 14px; background: rgba(255, 255, 255, 0.05); color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; font-size: 15px; font-weight: 300; transition: all 0.3s ease;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #4facfe; background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 15px rgba(79, 172, 254, 0.2); }
+        option { background: #1a1a2e; color: #fff; }
+
+        button {
+            width: 100%; padding: 16px; margin-top: 15px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: #fff; border: none; border-radius: 10px;
+            font-size: 16px; font-weight: 600; cursor: pointer; transition: transform 0.2s;
+        }
+        button:hover { transform: translateY(-2px); }
+        button:disabled { background: #444; cursor: not-allowed; transform: none; color: #888; }
+
+        /* Right Panel */
+        .right-panel { width: 65%; position: relative; }
+        #map { width: 100%; height: 100%; }
+
+        /* Frosted Glass Itinerary Overlay */
+        .itinerary-overlay {
+            position: absolute; top: 5%; right: 5%; bottom: 5%; left: 5%;
+            background: rgba(10, 15, 25, 0.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 40px; overflow-y: auto; opacity: 0; pointer-events: none; transition: opacity 0.5s ease-in-out;
+        }
+        .itinerary-overlay.active { opacity: 1; pointer-events: all; }
+        .itinerary-content { font-size: 15px; line-height: 1.8; color: #e2e8f0; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+
+    <div class="left-panel">
+        <h1>Smart Travel AI</h1>
+        <p>Define your parameters. Let the AI map the globe.</p>
+        <form id="travelForm">
+            <div class="form-group">
+                <label for="destination">Destination</label>
+                <input type="text" id="destination" placeholder="e.g., Goa, Paris, or Tokyo" required>
+            </div>
+            <div class="form-group">
+                <label for="days">Number of Days</label>
+                <input type="number" id="days" min="1" max="14" placeholder="e.g., 5" required>
+            </div>
+            <div class="form-group">
+                <label for="budget">Budget Level</label>
+                <select id="budget" required>
+                    <option value="" disabled selected>Select your budget vibe...</option>
+                    <option value="Backpacker">Backpacker (Budget)</option>
+                    <option value="Comfort">Comfort (Mid-range)</option>
+                    <option value="Luxury">Luxury (Premium)</option>
+                </select>
+                
+            </div>
+            <div class="form-group">
+                <label for="interests">Specific Interests</label>
+                <textarea id="interests" rows="3" placeholder="e.g., Beach clubs, seafood, historical forts..." required></textarea>
+            </div>
+            <button type="submit" id="generateBtn">Generate Itinerary</button>
+        </form>
+    </div>
+
+    <div class="right-panel">
+        <div id="map"></div>
+        <div id="overlay" class="itinerary-overlay">
+            <h2 style="color: #4facfe; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">Your Custom Journey</h2>
+            <div id="itineraryText" class="itinerary-content"></div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Initialize Mapbox
+        mapboxgl.accessToken = 'pk.eyJ1IjoibGFrc2hpdGNob3VkaGFyeSIsImEiOiJjbXJiM2dqdmMwOXYyMnlzaTlleHJjZ3lvIn0.u_7I4xTNsKmCmLHYRMd5Yg'; 
+        
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/satellite-streets-v12', 
+            projection: 'globe', 
+            zoom: 1.5,
+            center: [30, 15] 
+        });
+
+        map.on('style.load', () => {
+            map.setFog({
+                'color': 'rgb(186, 210, 235)', 
+                'high-color': 'rgb(36, 92, 223)',
+                'horizon-blend': 0.02,
+                'space-color': 'rgb(11, 11, 25)',
+                'star-intensity': 0.6
+            });
+        });
+
+        map.addControl(new mapboxgl.NavigationControl());
+        
+        let currentMarker = null;
+        let activeCoordinates = null; // We will store the fetched coordinates here
+
+        // ==========================================
+        // NEW: Geocoding Function
+        // Converts city name to [longitude, latitude]
+        // ==========================================
+        async function getCoordinates(cityName) {
+            if (!cityName) return null;
+            const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(cityName)}.json?access_token=${mapboxgl.accessToken}&types=place,locality`;
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.features && data.features.length > 0) {
+                    return data.features[0].center; // Returns [lng, lat]
+                }
+            } catch (error) {
+                console.error("Geocoding failed:", error);
+            }
+            return null;
+        }
+
+        // 2. Fly to location when input changes
+        document.getElementById('destination').addEventListener('change', async function() {
+            const dest = this.value.trim();
+            
+            // Fetch real coordinates dynamically
+            activeCoordinates = await getCoordinates(dest);
+            
+            if (activeCoordinates) {
+                // Fly there cinematically
+                map.flyTo({
+                    center: activeCoordinates,
+                    zoom: 5, // Hover above the region
+                    pitch: 30, 
+                    speed: 1.2,
+                    essential: true
+                });
+            }
+        });
+
+        // 3. Handle Form Submission
+        document.getElementById('travelForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const destination = document.getElementById('destination').value.trim();
+            const days = document.getElementById('days').value;
+            const budget = document.getElementById('budget').value;
+            const interests = document.getElementById('interests').value;
+
+            const submitBtn = document.getElementById('generateBtn');
+            const overlay = document.getElementById('overlay');
+            const itineraryText = document.getElementById('itineraryText');
+
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Calculating Route...';
+            overlay.classList.remove('active');
+            itineraryText.innerHTML = ''; 
+
+            // If coordinates weren't fetched yet (e.g. user hit enter too fast), fetch them now
+            if (!activeCoordinates) {
+                activeCoordinates = await getCoordinates(destination);
+            }
+
+            if (activeCoordinates) {
+                if (currentMarker) currentMarker.remove();
+
+                // Dive in deeper for the final itinerary view
+                map.flyTo({
+                    center: activeCoordinates,
+                    zoom: 12, 
+                    pitch: 60, 
+                    speed: 1.0,
+                    essential: true
+                });
+
+                setTimeout(() => {
+                    currentMarker = new mapboxgl.Marker({ color: '#4facfe' })
+                        .setLngLat(activeCoordinates)
+                        .addTo(map);
+                }, 1000);
+            }
+
+            setTimeout(() => {
+                submitBtn.innerText = 'Streaming Data...';
+                overlay.classList.add('active'); 
+                
+                const fullText = `📍 Location Secured: ${destination.toUpperCase()}\n\n` +
+                                 `Analyzing logistics for a ${days}-day ${budget}-tier experience focused on: ${interests}.\n\n` +
+                                 `[Later, when you link FastAPI, the AI will provide coordinates for each day's activities, and we can draw physical lines connecting them on this map!]`;
+
+                simulateStreamingText(fullText, itineraryText, submitBtn);
+
+            }, 2500); 
+        });
+
+        function simulateStreamingText(text, element, btn) {
+            let i = 0;
+            element.innerHTML = '';
+            
+            const typingInterval = setInterval(() => {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                } else {
+                    clearInterval(typingInterval);
+                    btn.disabled = false;
+                    btn.innerText = 'Generate New Itinerary';
+                }
+            }, 10);
+        }
+    </script>
+</body>
+</html>
