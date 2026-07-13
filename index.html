@@ -1,25 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
+<meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Smart Travel Itinerary Builder</title>
-    
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
     <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
-    
-    <style>
-        body { font-family: 'Poppins', sans-serif; background-color: #0b0f19; color: #f8fafc; overflow: hidden; }
 
+    <style>
+
+        body { font-family: 'Poppins', sans-serif; background-color: #0b0f19; color: #f8fafc; overflow: hidden; }
         /* Glassmorphism Panels */
-        .glass-panel {
+         .glass-panel {
             background: rgba(15, 23, 42, 0.7);
             backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             border: 1px solid rgba(255, 255, 255, 0.08);
         }
-
         /* Page Transitions */
         .page-container {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -27,456 +25,886 @@
         }
         .hidden-page { opacity: 0; pointer-events: none; transform: scale(0.97); }
         .active-page { opacity: 1; pointer-events: all; transform: scale(1); }
-
         /* Tab Views */
         .view-section { display: none; width: 100%; height: 100%; overflow-y: auto; }
         .view-section.active { display: block; }
-
         /* Custom Map Markers */
         .custom-marker {
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             cursor: pointer; transition: transform 0.2s;
         }
+
         .custom-marker:hover { transform: scale(1.15); z-index: 50; }
+
         .marker-icon {
+
             width: 32px; height: 32px; background: #1e293b; border: 2px solid #38bdf8;
+
             border-radius: 50%; display: flex; align-items: center; justify-content: center;
+
             font-size: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5); z-index: 2;
+
         }
+
         .marker-label {
+
             background: rgba(15, 23, 42, 0.9); padding: 4px 8px; border-radius: 6px;
+
             font-size: 11px; font-weight: 600; margin-top: 4px; white-space: nowrap;
+
             border: 1px solid #334155; box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+
         }
+
+
 
         /* Gallery Masonry */
+
         .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; padding: 24px; }
+
         .gallery-item {
+
             border-radius: 12px; overflow: hidden; position: relative; height: 250px;
+
             box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: transform 0.3s ease;
+
         }
+
         .gallery-item:hover { transform: translateY(-5px); }
+
         .gallery-item img { width: 100%; height: 100%; object-fit: cover; }
 
+
+
         /* AI Cursor Blink */
+
         .ai-cursor {
+
             display: inline-block; width: 6px; height: 18px; background-color: #38bdf8;
+
             animation: blink 1s infinite; vertical-align: middle; margin-left: 4px;
+
         }
+
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
         
+
         /* Mapbox adjustments */
+
         .mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { z-index: 10; }
+
     </style>
+
 </head>
+
 <body>
 
+
+
     <!-- ======================================================= -->
+
     <!-- PAGE 1: LANDING PAGE                                    -->
+
     <!-- ======================================================= -->
+
     <div id="landing-page" class="page-container active-page flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1488085061387-422e29b40080?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center">
+
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+
         
+
         <div class="glass-panel relative z-10 w-full max-w-lg p-10 rounded-2xl shadow-2xl">
+
             <h1 class="text-4xl font-bold text-sky-400 mb-2 tracking-tight">Smart Travel AI</h1>
+
             <p class="text-slate-300 text-sm mb-8 font-light">Powered by Gemini & Mapbox.</p>
+
             
+
             <form id="travelForm" class="space-y-5">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Destination</label>
-                    <input type="text" id="destination" placeholder="e.g., Kyoto, Rome, New York" required
-                           class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
-                </div>
-                
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Days</label>
-                        <input type="number" id="days" min="1" max="14" value="3" required
-                               class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Budget</label>
-                        <select id="budget" required
-                                class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
-                            <option value="Backpacker">Backpacker</option>
-                            <option value="Comfort" selected>Comfort</option>
-                            <option value="Luxury">Luxury</option>
-                        </select>
-                    </div>
-                </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Interests</label>
-                    <textarea id="interests" rows="2" placeholder="e.g., Hidden cafes, ancient history, night markets..." required
-                              class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition"></textarea>
+
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Destination</label>
+
+                    <input type="text" id="destination" placeholder="e.g., Kyoto, Rome, New York" required
+
+                           class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
+
                 </div>
+
+                
+
+                <div class="grid grid-cols-2 gap-4">
+
+                    <div>
+
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Days</label>
+
+                        <input type="number" id="days" min="1" max="14" value="3" required
+
+                               class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
+
+                    </div>
+
+                    <div>
+
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Budget</label>
+
+                        <select id="budget" required
+
+                                class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
+
+                            <option value="Backpacker">Backpacker</option>
+
+                            <option value="Comfort" selected>Comfort</option>
+
+                            <option value="Luxury">Luxury</option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+
+
+                <div>
+
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Interests</label>
+
+                    <textarea id="interests" rows="2" placeholder="e.g., Hidden cafes, ancient history, night markets..." required
+
+                              class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition"></textarea>
+
+                </div>
+
+
 
                 <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold py-4 rounded-lg shadow-lg transition-all mt-4">
+
                     Initialize Planner
+
                 </button>
+
             </form>
+
         </div>
+
     </div>
 
+
+
     <!-- ======================================================= -->
+
     <!-- PAGE 2: PLANNER DASHBOARD                               -->
+
     <!-- ======================================================= -->
+
     <div id="planner-page" class="page-container hidden-page flex">
+
         
+
         <!-- Left Sidebar Dashboard -->
+
         <div class="w-[400px] glass-panel h-full flex flex-col z-20 shrink-0 border-r border-slate-700">
+
             <!-- Header Info -->
+
             <div class="p-6 border-b border-slate-700/50">
+
                 <div class="flex justify-between items-start mb-3">
+
                     <h2 id="dash-dest" class="text-3xl font-bold text-sky-400 uppercase tracking-tight">Destination</h2>
+
                     <button id="backBtn" class="text-xs text-slate-400 hover:text-white bg-slate-800 px-3 py-1 rounded-full transition border border-slate-600">← New Trip</button>
+
                 </div>
+
                 <div class="flex gap-2">
+
                     <span id="dash-days" class="text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
+
                     <span id="dash-budget" class="text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
+
                 </div>
+
             </div>
+
+
 
             <!-- Interactive Tabs -->
+
             <div class="flex border-b border-slate-700/50 px-6 pt-2 gap-6 bg-slate-900/40">
+
                 <button onclick="switchTab('ai')" id="tab-ai" class="tab-btn active pb-3 pt-2 px-1 text-sm font-semibold text-sky-400 border-b-2 border-sky-400 transition">AI Plan</button>
+
                 <button onclick="switchTab('map')" id="tab-map" class="tab-btn pb-3 pt-2 px-1 text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Map & Routes</button>
+
                 <button onclick="switchTab('gallery')" id="tab-gallery" class="tab-btn pb-3 pt-2 px-1 text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Gallery</button>
+
             </div>
+
+
 
             <!-- Live Status Area -->
+
             <div class="p-6 flex-1 overflow-y-auto">
+
                 <div id="loading-status" class="p-4 bg-slate-800/50 border border-slate-700 rounded-lg">
+
                     <div class="flex items-center gap-3 mb-2">
+
                         <div id="spinner" class="w-4 h-4 rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
+
                         <span class="text-sm font-semibold text-sky-400" id="status-text">Connecting to Backend...</span>
+
                     </div>
+
                     <ul class="text-xs text-slate-400 space-y-1 ml-7 list-disc" id="status-logs">
+
                         <!-- Logs inject here -->
+
                     </ul>
+
                 </div>
+
             </div>
+
         </div>
+
+
 
         <!-- Right Content Area -->
+
         <div class="flex-1 relative bg-slate-900">
+
             
+
             <!-- VIEW 1: AI PLAN -->
+
             <div id="view-ai" class="view-section active p-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+
                 <div class="max-w-3xl mx-auto">
+
                     <h1 class="text-3xl font-bold text-white mb-6">Generated Itinerary</h1>
+
                     <div id="ai-streaming-content" class="text-slate-300 leading-relaxed space-y-6">
+
                         <!-- AI text streamed here -->
+
                     </div>
+
                 </div>
+
             </div>
+
+
 
             <!-- VIEW 2: MAPBOX -->
+
             <div id="view-map" class="view-section relative">
+
                 <div id="map" class="absolute inset-0"></div>
+
                 <!-- Map Legend -->
+
                 <div class="absolute bottom-6 right-6 glass-panel px-4 py-3 rounded-lg flex items-center gap-4 shadow-lg z-10">
+
                     <div class="flex items-center gap-2"><span class="marker-icon !w-6 !h-6 !text-xs">📍</span><span class="text-xs text-slate-200">AI Waypoint</span></div>
+
                     <div class="flex items-center gap-2"><div class="w-8 h-1 bg-sky-500 rounded"></div><span class="text-xs text-slate-200">Driving Route</span></div>
+
                 </div>
+
             </div>
+
+
 
             <!-- VIEW 3: GALLERY -->
+
             <div id="view-gallery" class="view-section">
+
                 <div id="gallery-container" class="gallery-grid">
+
                     <!-- Images injected here -->
+
                 </div>
+
             </div>
 
+
+
         </div>
+
     </div>
 
+
+
     <!-- ======================================================= -->
+
     <!-- JAVASCRIPT LOGIC                                        -->
+
     <!-- ======================================================= -->
+
     <script>
+
         // ==========================================
+
         // 1. GLOBALS & CONFIG
+
         // ==========================================
+
         // INSERT YOUR MAPBOX TOKEN HERE SO THE MAP LOADS!
+
         mapboxgl.accessToken = 'pk.eyJ1IjoibGFrc2hpdGNob3VkaGFyeSIsImEiOiJjbXJiM2dqdmMwOXYyMnlzaTlleHJjZ3lvIn0.u_7I4xTNsKmCmLHYRMd5Yg'; 
+
         
+
         const BACKEND_URL = 'http://127.0.0.1:8000'; // Your FastAPI Local Server
 
+
+
         let map;
+
         let markers = [];
+
         let globalItineraryData = null;
+
         let imagesLoaded = false;
 
+
+
         const landingPage = document.getElementById('landing-page');
+
         const plannerPage = document.getElementById('planner-page');
 
+
+
         // ==========================================
+
         // 2. FORM SUBMIT & API CALLS
+
         // ==========================================
+
         document.getElementById('travelForm').addEventListener('submit', async (e) => {
+
             e.preventDefault();
+
             
+
             const dest = document.getElementById('destination').value.trim();
+
             const days = document.getElementById('days').value;
+
             const budget = document.getElementById('budget').value;
+
             const interests = document.getElementById('interests').value;
+
             
+
             // Update Dashboard UI
+
             document.getElementById('dash-dest').innerText = dest;
+
             document.getElementById('dash-days').innerText = `${days} Days`;
+
             document.getElementById('dash-budget').innerText = budget;
 
+
+
             // Page Transition
+
             landingPage.classList.remove('active-page');
+
             landingPage.classList.add('hidden-page');
+
             plannerPage.classList.remove('hidden-page');
+
             plannerPage.classList.add('active-page');
 
+
+
             // Reset UI states
+
             document.getElementById('ai-streaming-content').innerHTML = '';
+
             document.getElementById('gallery-container').innerHTML = '';
+
             document.getElementById('status-logs').innerHTML = '';
+
             imagesLoaded = false;
+
             switchTab('ai'); // Default to AI Plan view
+
             
+
             // Start the massive data pipeline
+
             await executePipeline(dest, days, budget, interests);
+
         });
 
+
+
         // ==========================================
+
         // 3. THE DATA PIPELINE (Talking to FastAPI)
+
         // ==========================================
+
         async function executePipeline(dest, days, budget, interests) {
+
             try {
+
                 // STEP A: Call Gemini AI via Backend
+
                 logStatus('Contacting Gemini AI for Itinerary...');
+
                 const aiResponse = await fetch(`${BACKEND_URL}/api/itinerary`, {
+
                     method: 'POST',
+
                     headers: { 'Content-Type': 'application/json' },
+
                     body: JSON.stringify({ destination: dest, days: parseInt(days), budget: budget, interests: interests })
+
                 });
+
                 
+
                 if (!aiResponse.ok) throw new Error("Backend AI Generation Failed");
+
                 globalItineraryData = await aiResponse.json();
+
                 
+
                 logStatus('AI Itinerary Received. Parsing data...');
+
                 renderProgressiveText(globalItineraryData); // Start typewriter effect
 
+
+
                 // STEP B: Process Mapbox Routing (Extract places -> Geocode -> Route)
+
                 logStatus('Extracting locations for map routing...');
+
                 await processMapRouting(dest, globalItineraryData);
 
+
+
             } catch (error) {
+
                 console.error("Pipeline Error:", error);
+
                 logStatus(`Error: ${error.message}`, true);
+
             }
+
         }
 
+
+
         // ==========================================
+
         // 4. PROGRESSIVE AI RENDERING
+
         // ==========================================
+
         function renderProgressiveText(data) {
+
             const container = document.getElementById('ai-streaming-content');
+
             
+
             // Build the HTML structure from the JSON
+
             let fullHtmlString = '';
+
             data.days.forEach(day => {
+
                 fullHtmlString += `
+
                 <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-6 shadow-lg mb-6">
+
                     <h3 class="text-xl font-bold text-sky-400 mb-1">Day ${day.day_number}: ${day.theme}</h3>
+
                     <ul class="mt-4 space-y-4">`;
+
                 
+
                 day.activities.forEach(act => {
+
                     fullHtmlString += `
+
                         <li class="flex gap-4">
+
                             <span class="text-sky-300 font-semibold w-20 shrink-0">${act.time_of_day}</span>
+
                             <div>
+
                                 <strong class="text-white block">${act.real_place_name}</strong>
+
                                 <span class="text-slate-400 text-sm">${act.description}</span>
+
                             </div>
+
                         </li>`;
+
                 });
+
                 fullHtmlString += `</ul></div>`;
+
             });
+
+
 
             // Simulate the streaming typewriter effect
+
             let index = 0;
+
             container.innerHTML = '<span class="ai-cursor"></span>';
+
             
+
             const interval = setInterval(() => {
+
                 if (index <= fullHtmlString.length) {
+
                     container.innerHTML = fullHtmlString.substring(0, index) + '<span class="ai-cursor"></span>';
+
                     index += 5; // Chunk size
+
                 } else {
+
                     clearInterval(interval);
+
                     container.innerHTML = fullHtmlString; // Clean up cursor
+
                 }
+
             }, 10);
+
         }
 
+
+
         // ==========================================
+
         // 5. MAPBOX & REAL ROAD ROUTING
+
         // ==========================================
+
         async function processMapRouting(mainDest, data) {
+
             // Initialize map if not done
+
             if (!map) {
+
                 map = new mapboxgl.Map({
+
                     container: 'map',
+
                     style: 'mapbox://styles/mapbox/dark-v11', 
+
                     center: [0,0], zoom: 2
+
                 });
+
                 map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
+
             }
 
+
+
             // Extract up to 4 real places from the AI itinerary to draw a road trip route
+
             let placeNames = [];
+
             data.days.forEach(d => {
+
                 d.activities.forEach(a => placeNames.push(`${a.real_place_name}, ${mainDest}`));
+
             });
+
             placeNames = placeNames.slice(0, 4); // Limit to 4 to avoid mapbox routing limits
+
+
 
             let validCoords = [];
 
+
+
             // Call FastAPI geocode endpoint for each place
+
             for (let place of placeNames) {
+
                 logStatus(`Geocoding: ${place}...`);
+
                 try {
+
                     const geoRes = await fetch(`${BACKEND_URL}/api/geocode/${encodeURIComponent(place)}`);
+
                     if (geoRes.ok) {
+
                         const geoData = await geoRes.json();
+
                         validCoords.push({ name: place, coords: geoData.coordinates });
+
                     }
+
                 } catch (e) { console.warn("Failed to geocode", place); }
+
             }
+
+
 
             if (validCoords.length > 0) {
+
                 // Drop Markers
+
                 markers.forEach(m => m.remove());
+
                 markers = [];
+
                 validCoords.forEach(item => {
+
                     const el = document.createElement('div');
+
                     el.className = 'custom-marker';
+
                     el.innerHTML = `<div class="marker-icon">📍</div><div class="marker-label">${item.name.split(',')[0]}</div>`;
+
                     const marker = new mapboxgl.Marker(el).setLngLat(item.coords).addTo(map);
+
                     markers.push(marker);
+
                 });
+
+
 
                 // Focus Camera
+
                 const bounds = new mapboxgl.LngLatBounds(validCoords[0].coords, validCoords[0].coords);
+
                 validCoords.forEach(c => bounds.extend(c.coords));
+
                 map.fitBounds(bounds, { padding: 80, duration: 2000, pitch: 45 });
 
+
+
                 // If we have >= 2 points, draw actual roads!
+
                 if (validCoords.length >= 2) {
+
                     logStatus('Fetching real road directions...');
+
                     const coordString = validCoords.map(v => v.coords.join(',')).join(';');
+
                     const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordString}?geometries=geojson&access_token=${mapboxgl.accessToken}`;
+
                     
+
                     try {
+
                         const routeRes = await fetch(routeUrl);
+
                         const routeData = await routeRes.json();
+
                         if (routeData.routes && routeData.routes.length > 0) {
+
                             drawRouteOnMap(routeData.routes[0].geometry);
+
                             logStatus('Map Routing Complete!', false, true);
+
                         }
+
                     } catch (e) { logStatus('Road routing failed, showing pins only.', false, true); }
+
                 } else {
+
                     logStatus('Map Ready!', false, true);
+
                 }
+
             } else {
+
                 logStatus('Could not locate places on map.', true, true);
+
             }
+
         }
+
+
 
         function drawRouteOnMap(geojson) {
+
             if (map.getSource('route')) {
+
                 map.getSource('route').setData(geojson);
+
             } else {
+
                 map.addSource('route', { 'type': 'geojson', 'data': geojson });
+
                 map.addLayer({
+
                     'id': 'route-line', 'type': 'line', 'source': 'route',
+
                     'layout': { 'line-join': 'round', 'line-cap': 'round' },
+
                     'paint': { 'line-color': '#38bdf8', 'line-width': 5, 'line-opacity': 0.8 }
+
                 });
+
             }
+
         }
 
+
+
         // ==========================================
+
         // 6. GALLERY & UNSPLASH API
-        // ==========================================
-        async function fetchGalleryImages() {
-            if (imagesLoaded) return;
-            const dest = document.getElementById('dash-dest').innerText;
-            const container = document.getElementById('gallery-container');
-            
-            container.innerHTML = '<p class="text-slate-400 p-4">Loading high-res photos...</p>';
-            
-            try {
-                const res = await fetch(`${BACKEND_URL}/api/photos/${encodeURIComponent(dest)}`);
-                if (!res.ok) throw new Error("Gallery fetch failed");
-                const data = await res.json();
-                
-                container.innerHTML = '';
-                if(data.images && data.images.length > 0) {
-                    data.images.forEach(url => {
-                        container.innerHTML += `<div class="gallery-item"><img src="${url}" alt="${dest}"></div>`;
-                    });
-                } else {
-                    container.innerHTML = '<p class="text-slate-400">No photos found.</p>';
-                }
-                imagesLoaded = true;
-            } catch (err) {
-                container.innerHTML = `<p class="text-red-400">Error loading photos: ${err.message}</p>`;
-            }
-        }
 
         // ==========================================
-        // 7. UTILS & TAB SWITCHING
+
+        async function fetchGalleryImages() {
+
+            if (imagesLoaded) return;
+
+            const dest = document.getElementById('dash-dest').innerText;
+
+            const container = document.getElementById('gallery-container');
+
+            
+
+            container.innerHTML = '<p class="text-slate-400 p-4">Loading high-res photos...</p>';
+
+            
+
+            try {
+
+                const res = await fetch(`${BACKEND_URL}/api/photos/${encodeURIComponent(dest)}`);
+
+                if (!res.ok) throw new Error("Gallery fetch failed");
+
+                const data = await res.json();
+
+                
+
+                container.innerHTML = '';
+
+                if(data.images && data.images.length > 0) {
+
+                    data.images.forEach(url => {
+
+                        container.innerHTML += `<div class="gallery-item"><img src="${url}" alt="${dest}"></div>`;
+
+                    });
+
+                } else {
+
+                    container.innerHTML = '<p class="text-slate-400">No photos found.</p>';
+
+                }
+
+                imagesLoaded = true;
+
+            } catch (err) {
+
+                container.innerHTML = `<p class="text-red-400">Error loading photos: ${err.message}</p>`;
+
+            }
+
+        }
+
+
+
         // ==========================================
+
+        // 7. UTILS & TAB SWITCHING
+
+        // ==========================================
+
         window.switchTab = function(tabName) {
+
             // Update Buttons
+
             document.querySelectorAll('.tab-btn').forEach(btn => {
+
                 btn.classList.remove('text-sky-400', 'border-sky-400');
+
                 btn.classList.add('text-slate-400', 'border-transparent');
+
             });
+
             const activeBtn = document.getElementById(`tab-${tabName}`);
+
             activeBtn.classList.remove('text-slate-400', 'border-transparent');
+
             activeBtn.classList.add('text-sky-400', 'border-sky-400');
 
+
+
             // Update Views
+
             document.querySelectorAll('.view-section').forEach(view => view.classList.remove('active'));
+
             document.getElementById(`view-${tabName}`).classList.add('active');
 
+
+
             if (tabName === 'map' && map) setTimeout(() => map.resize(), 100);
+
             if (tabName === 'gallery') fetchGalleryImages();
+
         };
 
-        function logStatus(msg, isError = false, done = false) {
-            const list = document.getElementById('status-logs');
-            const spinner = document.getElementById('spinner');
-            const statText = document.getElementById('status-text');
-            
-            list.innerHTML += `<li class="${isError ? 'text-red-400' : 'text-slate-400'}">${msg}</li>`;
-            
-            if (done) {
-                spinner.classList.add('hidden');
-                statText.innerText = 'Process Complete';
-                statText.classList.replace('text-sky-400', 'text-emerald-400');
-            } else {
-                spinner.classList.remove('hidden');
-                statText.innerText = 'Processing...';
-                statText.classList.replace('text-emerald-400', 'text-sky-400');
-            }
-        }
 
+
+        function logStatus(msg, isError = false, done = false) {
+
+            const list = document.getElementById('status-logs');
+
+            const spinner = document.getElementById('spinner');
+
+            const statText = document.getElementById('status-text');
+
+            
+
+            list.innerHTML += `<li class="${isError ? 'text-red-400' : 'text-slate-400'}">${msg}</li>`;
+
+            
+
+            if (done) {
+
+                spinner.classList.add('hidden');
+
+                statText.innerText = 'Process Complete';
+
+                statText.classList.replace('text-sky-400', 'text-emerald-400');
+
+            } else {
+
+                spinner.classList.remove('hidden');
+
+                statText.innerText = 'Processing...';
+
+                statText.classList.replace('text-emerald-400', 'text-sky-400');
+
+            }
+
+        }
         // Back button to reset
         document.getElementById('backBtn').addEventListener('click', () => {
-            plannerPage.classList.remove('active-page');
-            plannerPage.classList.add('hidden-page');
-            landingPage.classList.remove('hidden-page');
-            landingPage.classList.add('active-page');
+        plannerPage.classList.remove('active-page');
+        plannerPage.classList.add('hidden-page');
+        landingPage.classList.remove('hidden-page');
+        landingPage.classList.add('active-page');
         });
     </script>
 </body>
-</html>
+</html> 
+
