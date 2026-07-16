@@ -360,27 +360,14 @@
 
         mapboxgl.accessToken = 'pk.eyJ1IjoibGFrc2hpdGNob3VkaGFyeSIsImEiOiJjbXJiM2dqdmMwOXYyMnlzaTlleHJjZ3lvIn0.u_7I4xTNsKmCmLHYRMd5Yg'; 
 
-        
-
-        const BACKEND_URL = 'http://127.0.0.1:8000'; // Your FastAPI Local Server
-
-
-
+         const BACKEND_URL = 'http://127.0.0.1:8000'; // Your FastAPI Local Server
         let map;
-
         let markers = [];
-
         let globalItineraryData = null;
-
         let imagesLoaded = false;
 
-
-
         const landingPage = document.getElementById('landing-page');
-
         const plannerPage = document.getElementById('planner-page');
-
-
 
         // ==========================================
 
@@ -389,56 +376,35 @@
         // ==========================================
 
         document.getElementById('travelForm').addEventListener('submit', async (e) => {
-
             e.preventDefault();
 
-            
-
             const dest = document.getElementById('destination').value.trim();
-
             const days = document.getElementById('days').value;
-
             const budget = document.getElementById('budget').value;
-
             const interests = document.getElementById('interests').value;
-
-            
 
             // Update Dashboard UI
 
             document.getElementById('dash-dest').innerText = dest;
-
             document.getElementById('dash-days').innerText = `${days} Days`;
-
             document.getElementById('dash-budget').innerText = budget;
-
-
 
             // Page Transition
 
             landingPage.classList.remove('active-page');
-
             landingPage.classList.add('hidden-page');
-
             plannerPage.classList.remove('hidden-page');
-
             plannerPage.classList.add('active-page');
 
-
-
-            // Reset UI states
+        // Reset UI states
 
             document.getElementById('ai-streaming-content').innerHTML = '';
-
             document.getElementById('gallery-container').innerHTML = '';
-
             document.getElementById('status-logs').innerHTML = '';
 
             imagesLoaded = false;
 
             switchTab('ai'); // Default to AI Plan view
-
-            
 
             // Start the massive data pipeline
 
@@ -446,12 +412,8 @@
 
         });
 
-
-
         // ==========================================
-
         // 3. THE DATA PIPELINE (Talking to FastAPI)
-
         // ==========================================
 
         async function executePipeline(dest, days, budget, interests) {
@@ -461,13 +423,9 @@
                 // STEP A: Call Gemini AI via Backend
 
                 logStatus('Contacting Gemini AI for Itinerary...');
-
                 const aiResponse = await fetch(`${BACKEND_URL}/api/itinerary`, {
-
                     method: 'POST',
-
                     headers: { 'Content-Type': 'application/json' },
-
                     body: JSON.stringify({ destination: dest, days: parseInt(days), budget: budget, interests: interests })
 
                 });

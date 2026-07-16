@@ -1,3 +1,4 @@
+# uvicorn app:app --reload
 import os
 import json
 import traceback
@@ -7,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from google import genai
+from fastapi import Query
 
 load_dotenv()
 app = FastAPI()
