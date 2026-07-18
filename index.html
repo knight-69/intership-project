@@ -419,28 +419,21 @@
         async function executePipeline(dest, days, budget, interests) {
 
             try {
-
-                // STEP A: Call Gemini AI via Backend
-
                 logStatus('Contacting Gemini AI for Itinerary...');
                 const aiResponse = await fetch(`${BACKEND_URL}/api/itinerary`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ destination: dest, days: parseInt(days), budget: budget, interests: interests })
-
                 });
-
                 
-
-                if (!aiResponse.ok) throw new Error("Backend AI Generation Failed");
-
+                if (!aiResponse.ok) {
+                    const errorData = await aiResponse.json().catch(() => ({}));
+                    throw new Error(errorData.detail || "Backend AI Generation Failed");
+                }
+                
                 globalItineraryData = await aiResponse.json();
-
                 
-
                 logStatus('AI Itinerary Received. Parsing data...');
-
-                renderProgressiveText(globalItineraryData); // Start typewriter effect
 
 
 
@@ -470,233 +463,71 @@
 
         // ==========================================
 
-        function renderProgressiveText(data) {
-
+       function renderAIPlan(data) {
             const container = document.getElementById('ai-streaming-content');
-
-            
-
-            // Build the HTML structure from the JSON
-
-            let fullHtmlString = '';
-
-            data.days.forEach(day => {
-
-                fullHtmlString += `
-
-                <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-6 shadow-lg mb-6">
-
-                    <h3 class="text-xl font-bold text-sky-400 mb-1">Day ${day.day_number}: ${day.theme}</h3>
-
-                    <ul class="mt-4 space-y-4">`;
-
-                
-
-                day.activities.forEach(act => {
-
-                    fullHtmlString += `
-
-                        <li class="flex gap-4">
-
-                            <span class="text-sky-300 font-semibold w-20 shrink-0">${act.time_of_day}</span>
-
-                            <div>
-
-                                <strong class="text-white block">${act.real_place_name}</strong>
-
-                                <span class="text-slate-400 text-sm">${act.description}</span>
-
-                            </div>
-
-                        </li>`;
-
-                });
-
-                fullHtmlString += `</ul></div>`;
-
+            container.innerHTML = '';
+            (data.days || []).forEach(day => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-800/60 p-6 rounded-xl border border-slate-700";
+                div.innerHTML = `<h3 class="text-lg font-bold text-sky-400">Day ${day.day_number}: ${day.theme}</h3>
+                                 <ul class="text-sm mt-2">${(day.activities||[]).map(a => `<li>${a.real_place_name}: ${a.description}</li>`).join('')}</ul>`;
+                container.appendChild(div);
             });
-
-
-
-            // Simulate the streaming typewriter effect
-
-            let index = 0;
-
-            container.innerHTML = '<span class="ai-cursor"></span>';
-
-            
-
-            const interval = setInterval(() => {
-
-                if (index <= fullHtmlString.length) {
-
-                    container.innerHTML = fullHtmlString.substring(0, index) + '<span class="ai-cursor"></span>';
-
-                    index += 5; // Chunk size
-
-                } else {
-
-                    clearInterval(interval);
-
-                    container.innerHTML = fullHtmlString; // Clean up cursor
-
-                }
-
-            }, 10);
-
         }
 
-
-
-        // ==========================================
-
-        // 5. MAPBOX & REAL ROAD ROUTING
-
-        // ==========================================
-
-        async function processMapRouting(mainDest, data) {
-
-            // Initialize map if not done
-
+        async function processMapRouting(dest, data) {
             if (!map) {
-
                 map = new mapboxgl.Map({
-
                     container: 'map',
-
-                    style: 'mapbox://styles/mapbox/dark-v11', 
-
-                    center: [0,0], zoom: 2
-
+                    style: 'mapbox://styles/mapbox/dark-v11',
+                    center: [75.34, 31.14], zoom: 7
                 });
-
                 map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
-
             }
-
-
-
-            // Extract up to 4 real places from the AI itinerary to draw a road trip route
-
-            let placeNames = [];
-
-            data.days.forEach(d => {
-
-                d.activities.forEach(a => placeNames.push(`${a.real_place_name}, ${mainDest}`));
-
-            });
-
-            placeNames = placeNames.slice(0, 4); // Limit to 4 to avoid mapbox routing limits
-
-
 
             let validCoords = [];
+            const activities = data.days.flatMap(d => d.activities);
 
-
-
-            // Call FastAPI geocode endpoint for each place
-
-            for (let place of placeNames) {
-
-                logStatus(`Geocoding: ${place}...`);
-
+            // Fetch coordinates for the route
+            for (let act of activities) {
+                logStatus(`Geocoding: ${act.real_place_name}...`);
                 try {
-
-                    const geoRes = await fetch(`${BACKEND_URL}/api/geocode/${encodeURIComponent(place)}`);
-
-                    if (geoRes.ok) {
-
-                        const geoData = await geoRes.json();
-
-                        validCoords.push({ name: place, coords: geoData.coordinates });
-
+                    const res = await fetch(`${BACKEND_URL}/api/geocode/${encodeURIComponent(act.real_place_name)}?destination=${encodeURIComponent(dest)}`);
+                    const json = await res.json();
+                    
+                    if (json.coordinates) {
+                        validCoords.push({ name: act.real_place_name, coords: json.coordinates });
                     }
-
-                } catch (e) { console.warn("Failed to geocode", place); }
-
+                } catch (e) {
+                    console.warn("Skipping location due to error:", act.real_place_name);
+                }
             }
-
-
 
             if (validCoords.length > 0) {
-
-                // Drop Markers
-
                 markers.forEach(m => m.remove());
-
                 markers = [];
 
+                // Drop Markers
                 validCoords.forEach(item => {
-
                     const el = document.createElement('div');
-
                     el.className = 'custom-marker';
-
-                    el.innerHTML = `<div class="marker-icon">📍</div><div class="marker-label">${item.name.split(',')[0]}</div>`;
-
+                    el.innerHTML = `<div class="marker-icon">📍</div><div class="marker-label">${item.name}</div>`;
                     const marker = new mapboxgl.Marker(el).setLngLat(item.coords).addTo(map);
-
                     markers.push(marker);
-
                 });
 
-
-
                 // Focus Camera
-
                 const bounds = new mapboxgl.LngLatBounds(validCoords[0].coords, validCoords[0].coords);
-
                 validCoords.forEach(c => bounds.extend(c.coords));
-
-                map.fitBounds(bounds, { padding: 80, duration: 2000, pitch: 45 });
-
-
-
-                // If we have >= 2 points, draw actual roads!
-
-                if (validCoords.length >= 2) {
-
-                    logStatus('Fetching real road directions...');
-
-                    const coordString = validCoords.map(v => v.coords.join(',')).join(';');
-
-                    const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordString}?geometries=geojson&access_token=${mapboxgl.accessToken}`;
-
-                    
-
-                    try {
-
-                        const routeRes = await fetch(routeUrl);
-
-                        const routeData = await routeRes.json();
-
-                        if (routeData.routes && routeData.routes.length > 0) {
-
-                            drawRouteOnMap(routeData.routes[0].geometry);
-
-                            logStatus('Map Routing Complete!', false, true);
-
-                        }
-
-                    } catch (e) { logStatus('Road routing failed, showing pins only.', false, true); }
-
-                } else {
-
-                    logStatus('Map Ready!', false, true);
-
-                }
-
+                map.fitBounds(bounds, { padding: 80, duration: 2000 });
+                
+                logStatus('Map Routing Complete!', false, true);
             } else {
-
-                logStatus('Could not locate places on map.', true, true);
-
+                logStatus('Could not locate any places on the map.', true, true);
             }
-
         }
 
-
-
-        function drawRouteOnMap(geojson) {
+        function switchTab(tab) {
 
             if (map.getSource('route')) {
 
