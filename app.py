@@ -101,8 +101,29 @@ async def geocode_place(place: str, destination: str):
         return {"coordinates": None}
         
     async with httpx.AsyncClient() as client:
+        # 1. Get Destination Coordinates for Proximity Bias
+        dest_cache_key = f"dest_{destination.lower()}"
+        proximity_param = ""
+        
+        if dest_cache_key not in GEO_CACHE:
+            try:
+                dest_url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{destination}.json?access_token={token}&limit=1"
+                dest_res = await client.get(dest_url, timeout=5.0)
+                dest_data = dest_res.json()
+                if dest_data.get('features') and len(dest_data['features']) > 0:
+                    GEO_CACHE[dest_cache_key] = dest_data['features'][0]['center']
+            except Exception:
+                pass
+                
+        if dest_cache_key in GEO_CACHE:
+            lon, lat = GEO_CACHE[dest_cache_key]
+            # Attach the destination coordinates to heavily bias the local search
+            proximity_param = f"&proximity={lon},{lat}"
+
+        # 2. Search for the place, strictly biased towards the destination
         search_query = f"{place}, {destination}"
-        url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{search_query}.json?access_token={token}&limit=1"
+        # Added autocomplete=false to prevent Mapbox from guessing wrong names globally
+        url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{search_query}.json?access_token={token}&limit=1&autocomplete=false{proximity_param}"
         
         try:
             res = await client.get(url, timeout=5.0)
