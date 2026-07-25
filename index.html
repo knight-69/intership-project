@@ -9,15 +9,16 @@
     <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
     <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
 
-    
     <style>
         body { font-family: 'Poppins', sans-serif; background-color: #0b0f19; color: #f8fafc; overflow: hidden; }
+        
         /* Glassmorphism Panels */
          .glass-panel {
             background: rgba(15, 23, 42, 0.7);
             backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             border: 1px solid rgba(255, 255, 255, 0.08);
         }
+        
         /* Page Transitions */
         .page-container {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -25,23 +26,22 @@
         }
         .hidden-page { opacity: 0; pointer-events: none; transform: scale(0.97); }
         .active-page { opacity: 1; pointer-events: all; transform: scale(1); }
+        
         /* Tab Views */
         .view-section { display: none; width: 100%; height: 100%; overflow-y: auto; }
         .view-section.active { display: block; }
+        
         /* Custom Map Markers */
         .custom-marker {
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             cursor: pointer; transition: transform 0.2s;
         }
-
         .custom-marker:hover { transform: scale(1.15); z-index: 50; }
-
         .marker-icon {
             width: 32px; height: 32px; background: #1e293b; border: 2px solid #38bdf8;
             border-radius: 50%; display: flex; align-items: center; justify-content: center;
             font-size: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5); z-index: 2;
         }
-
         .marker-label {
             background: rgba(15, 23, 42, 0.9); padding: 4px 8px; border-radius: 6px;
             font-size: 11px; font-weight: 600; margin-top: 4px; white-space: nowrap;
@@ -49,7 +49,10 @@
         }
 
         /* Gallery Masonry */
-        .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; padding: 24px; }
+        .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding: 16px; }
+        @media (min-width: 768px) {
+            .gallery-grid { padding: 24px; gap: 24px; }
+        }
         .gallery-item {
             border-radius: 12px; overflow: hidden; position: relative; height: 250px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: transform 0.3s ease;
@@ -57,12 +60,9 @@
         .gallery-item:hover { transform: translateY(-5px); }
         .gallery-item img { width: 100%; height: 100%; object-fit: cover; }
 
-        /* AI Cursor Blink */
-        .ai-cursor {
-            display: inline-block; width: 6px; height: 18px; background-color: #38bdf8;
-            animation: blink 1s infinite; vertical-align: middle; margin-left: 4px;
-        }
-        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        /* Custom Scrollbar for Tabs on Mobile */
+        .tabs-container::-webkit-scrollbar { height: 4px; }
+        .tabs-container::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
         
         /* Mapbox adjustments */
         .mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { z-index: 10; }
@@ -73,44 +73,41 @@
     <!-- ======================================================= -->
     <!-- PAGE 1: LANDING PAGE                                    -->
     <!-- ======================================================= -->
-    <div id="landing-page" class="page-container active-page flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1488085061387-422e29b40080?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center">
+    <div id="landing-page" class="page-container active-page flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1488085061387-422e29b40080?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center px-4">
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
         
-        <div class="glass-panel relative z-10 w-full max-w-lg p-10 rounded-2xl shadow-2xl">
-            <h1 class="text-4xl font-bold text-sky-400 mb-2 tracking-tight">Smart Travel AI</h1>
-            <p class="text-slate-300 text-sm mb-8 font-light">Powered by Gemini & Mapbox.</p>
+        <div class="glass-panel relative z-10 w-full max-w-lg p-6 md:p-10 rounded-2xl shadow-2xl">
+            <h1 class="text-3xl md:text-4xl font-bold text-sky-400 mb-2 tracking-tight">Smart Travel AI</h1>
+            <p class="text-slate-300 text-xs md:text-sm mb-6 md:mb-8 font-light">Powered by Gemini & Mapbox.</p>
             
-            <form id="travelForm" class="space-y-5">
+            <form id="travelForm" class="space-y-4 md:space-y-5">
                 <div>
                     <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Destination</label>
-                    <input type="text" id="destination" placeholder="e.g., Kyoto, Rome, New York" required
-                           class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
+                    <input type="text" id="destination" placeholder="e.g., Kyoto, Rome, New Delhi" required
+                           class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition text-sm md:text-base">
                 </div>
                 
-                <div class="grid grid-cols-2 gap-4">
+                <!-- Stacks on mobile, side-by-side on desktop -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Days</label>
                         <input type="number" id="days" min="1" max="14" value="3" required
-                               class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
+                               class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition text-sm md:text-base">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Budget</label>
-                        <select id="budget" required
-                                class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition">
-                            <option value="Backpacker">Backpacker</option>
-                            <option value="Comfort" selected>Comfort</option>
-                            <option value="Luxury">Luxury</option>
-                        </select>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Budget (₹)</label>
+                        <input type="number" id="budget" min="1000" step="100" value="3000" required
+                               class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition text-sm md:text-base">
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Interests</label>
                     <textarea id="interests" rows="2" placeholder="e.g., Hidden cafes, ancient history, night markets..." required
-                              class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition"></textarea>
+                              class="w-full bg-slate-900/60 text-white border border-slate-600 rounded-lg px-4 py-3 focus:outline-none focus:border-sky-400 transition text-sm md:text-base"></textarea>
                 </div>
 
-                <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold py-4 rounded-lg shadow-lg transition-all mt-4">
+                <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold py-3 md:py-4 rounded-lg shadow-lg transition-all mt-4 text-sm md:text-base">
                     Initialize Planner
                 </button>
             </form>
@@ -120,51 +117,52 @@
     <!-- ======================================================= -->
     <!-- PAGE 2: PLANNER DASHBOARD                               -->
     <!-- ======================================================= -->
-    <div id="planner-page" class="page-container hidden-page flex">
+    <!-- Flex Column on Mobile (split screen), Flex Row on Desktop -->
+    <div id="planner-page" class="page-container hidden-page flex flex-col md:flex-row">
         
-        <!-- Left Sidebar Dashboard -->
-        <div class="w-[400px] glass-panel h-full flex flex-col z-20 shrink-0 border-r border-slate-700">
+        <!-- Sidebar Dashboard: Top half on mobile, Left side on desktop -->
+        <div class="w-full md:w-[400px] glass-panel h-[45vh] md:h-full flex flex-col z-20 shrink-0 border-b md:border-b-0 md:border-r border-slate-700">
             <!-- Header Info -->
-            <div class="p-6 border-b border-slate-700/50">
-                <div class="flex justify-between items-start mb-3">
-                    <h2 id="dash-dest" class="text-3xl font-bold text-sky-400 uppercase tracking-tight">Destination</h2>
-                    <button id="backBtn" class="text-xs text-slate-400 hover:text-white bg-slate-800 px-3 py-1 rounded-full transition border border-slate-600">← New Trip</button>
+            <div class="p-4 md:p-6 border-b border-slate-700/50">
+                <div class="flex justify-between items-start mb-2 md:mb-3">
+                    <h2 id="dash-dest" class="text-2xl md:text-3xl font-bold text-sky-400 uppercase tracking-tight truncate pr-2">Dest</h2>
+                    <button id="backBtn" class="text-[10px] md:text-xs text-slate-400 hover:text-white bg-slate-800 px-2 md:px-3 py-1 rounded-full transition border border-slate-600 shrink-0">← New</button>
                 </div>
                 <div class="flex gap-2">
-                    <span id="dash-days" class="text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
-                    <span id="dash-budget" class="text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
+                    <span id="dash-days" class="text-[10px] md:text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
+                    <span id="dash-budget" class="text-[10px] md:text-xs font-medium bg-slate-800 border border-slate-600 px-2 py-1 rounded text-slate-300"></span>
                 </div>
             </div>
 
-            <!-- Interactive Tabs -->
-            <div class="flex border-b border-slate-700/50 px-6 pt-2 gap-6 bg-slate-900/40">
-                <button onclick="switchTab('ai')" id="tab-ai" class="tab-btn active pb-3 pt-2 px-1 text-sm font-semibold text-sky-400 border-b-2 border-sky-400 transition">AI Plan</button>
-                <button onclick="switchTab('map')" id="tab-map" class="tab-btn pb-3 pt-2 px-1 text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Map & Routes</button>
-                <button onclick="switchTab('gallery')" id="tab-gallery" class="tab-btn pb-3 pt-2 px-1 text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Gallery</button>
+            <!-- Interactive Tabs (Scrollable horizontally on small screens) -->
+            <div class="tabs-container flex overflow-x-auto border-b border-slate-700/50 px-4 md:px-6 pt-2 gap-4 md:gap-6 bg-slate-900/40">
+                <button onclick="switchTab('ai')" id="tab-ai" class="tab-btn active pb-3 pt-2 px-1 text-xs md:text-sm font-semibold text-sky-400 border-b-2 border-sky-400 transition whitespace-nowrap">AI Plan</button>
+                <button onclick="switchTab('map')" id="tab-map" class="tab-btn pb-3 pt-2 px-1 text-xs md:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition whitespace-nowrap">Map & Routes</button>
+                <button onclick="switchTab('gallery')" id="tab-gallery" class="tab-btn pb-3 pt-2 px-1 text-xs md:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition whitespace-nowrap">Gallery</button>
             </div>
 
             <!-- Live Status Area -->
-            <div class="p-6 flex-1 overflow-y-auto">
-                <div id="loading-status" class="p-4 bg-slate-800/50 border border-slate-700 rounded-lg">
+            <div class="p-4 md:p-6 flex-1 overflow-y-auto">
+                <div id="loading-status" class="p-3 md:p-4 bg-slate-800/50 border border-slate-700 rounded-lg">
                     <div class="flex items-center gap-3 mb-2">
-                        <div id="spinner" class="w-4 h-4 rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
-                        <span class="text-sm font-semibold text-sky-400" id="status-text">Connecting to Backend...</span>
+                        <div id="spinner" class="w-3 h-3 md:w-4 md:h-4 rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
+                        <span class="text-xs md:text-sm font-semibold text-sky-400" id="status-text">Connecting to Backend...</span>
                     </div>
-                    <ul class="text-xs text-slate-400 space-y-1 ml-7 list-disc" id="status-logs">
+                    <ul class="text-[10px] md:text-xs text-slate-400 space-y-1 ml-5 md:ml-7 list-disc" id="status-logs">
                         <!-- Logs inject here -->
                     </ul>
                 </div>
             </div>
         </div>
 
-        <!-- Right Content Area -->
-        <div class="flex-1 relative bg-slate-900">
+        <!-- Right Content Area: Bottom half on mobile, Right side on desktop -->
+        <div class="flex-1 w-full h-[55vh] md:h-full relative bg-slate-900">
             
             <!-- VIEW 1: AI PLAN -->
-            <div id="view-ai" class="view-section active p-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
-                <div class="max-w-3xl mx-auto">
-                    <h1 class="text-3xl font-bold text-white mb-6">Generated Itinerary</h1>
-                    <div id="ai-streaming-content" class="text-slate-300 leading-relaxed space-y-6">
+            <div id="view-ai" class="view-section active p-4 md:p-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                <div class="max-w-3xl mx-auto pb-8">
+                    <h1 class="text-xl md:text-3xl font-bold text-white mb-4 md:mb-6">Generated Itinerary</h1>
+                    <div id="ai-streaming-content" class="text-slate-300 leading-relaxed space-y-4 md:space-y-6">
                         <!-- AI text streamed here -->
                     </div>
                 </div>
@@ -173,15 +171,37 @@
             <!-- VIEW 2: MAPBOX -->
             <div id="view-map" class="view-section relative">
                 <div id="map" class="absolute inset-0"></div>
+
+                <!-- Floating Route Alternatives Panel (Responsive positioning) -->
+                <div class="absolute top-2 left-2 right-2 md:top-6 md:left-6 md:right-auto z-10 glass-panel p-3 md:p-5 rounded-xl shadow-2xl w-auto md:w-[320px]">
+                    <p class="text-[10px] md:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2 md:mb-4 flex items-center gap-2">
+                        <span class="text-sky-400">🗺️</span> Explore Alternatives
+                    </p>
+                    <div class="flex flex-col gap-2 md:gap-3">
+                        <button id="btn-route-same" onclick="loadAlternativeRoute('same')" class="text-left px-3 md:px-4 py-2 md:py-3 rounded-lg border border-sky-500 bg-sky-900/30 text-sky-400 text-xs md:text-sm font-semibold transition flex items-center justify-between shadow-sm">
+                            <span>🎯 Standard Route</span>
+                            <span id="lbl-route-same"></span>
+                        </button>
+                        <button id="btn-route-cheap" onclick="loadAlternativeRoute('cheap')" class="text-left px-3 md:px-4 py-2 md:py-3 rounded-lg border border-slate-600 hover:border-sky-400 hover:bg-slate-800/80 transition text-xs md:text-sm text-slate-300 flex items-center justify-between shadow-sm backdrop-blur-md">
+                            <span>🌱 Economy Route</span>
+                            <span id="lbl-route-cheap"></span>
+                        </button>
+                        <button id="btn-route-premium" onclick="loadAlternativeRoute('premium')" class="text-left px-3 md:px-4 py-2 md:py-3 rounded-lg border border-slate-600 hover:border-sky-400 hover:bg-slate-800/80 transition text-xs md:text-sm text-slate-300 flex items-center justify-between shadow-sm backdrop-blur-md">
+                            <span>✨ Premium Route</span>
+                            <span id="lbl-route-premium"></span>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Map Legend -->
-                <div class="absolute bottom-6 right-6 glass-panel px-4 py-3 rounded-lg flex items-center gap-4 shadow-lg z-10">
-                    <div class="flex items-center gap-2"><span class="marker-icon !w-6 !h-6 !text-xs">📍</span><span class="text-xs text-slate-200">AI Waypoint</span></div>
-                    <div class="flex items-center gap-2"><div class="w-8 h-1 bg-sky-500 rounded"></div><span class="text-xs text-slate-200">Driving Route</span></div>
+                <div class="absolute bottom-2 right-2 md:bottom-6 md:right-6 glass-panel px-3 py-2 md:px-4 md:py-3 rounded-lg flex flex-col md:flex-row items-end md:items-center gap-2 md:gap-4 shadow-lg z-10">
+                    <div class="flex items-center gap-2"><span class="marker-icon !w-4 !h-4 md:!w-6 md:!h-6 !text-[10px]">📍</span><span class="text-[10px] md:text-xs text-slate-200">AI Waypoint</span></div>
+                    <div class="flex items-center gap-2"><div class="w-6 md:w-8 h-1 bg-sky-500 rounded"></div><span class="text-[10px] md:text-xs text-slate-200">Driving Route</span></div>
                 </div>
             </div>
 
             <!-- VIEW 3: GALLERY -->
-            <div id="view-gallery" class="view-section">
+            <div id="view-gallery" class="view-section pb-8">
                 <div id="gallery-container" class="gallery-grid">
                     <!-- Images injected here -->
                 </div>
@@ -205,7 +225,9 @@
         let markers = [];
         let globalItineraryData = null;
         let imagesLoaded = false;
-        let globalBounds = null; // ADDED: Stores map bounds to be applied when tab is visible
+        
+        let currentBaseBudget = 1000;
+        let currentModifier = "";
 
         const landingPage = document.getElementById('landing-page');
         const plannerPage = document.getElementById('planner-page');
@@ -218,13 +240,18 @@
 
             const dest = document.getElementById('destination').value.trim();
             const days = document.getElementById('days').value;
-            const budget = document.getElementById('budget').value;
+            currentBaseBudget = parseInt(document.getElementById('budget').value) || 1000;
             const interests = document.getElementById('interests').value;
+            
+            currentModifier = ""; // Reset hidden prompt
 
             // Update Dashboard UI
             document.getElementById('dash-dest').innerText = dest;
             document.getElementById('dash-days').innerText = `${days} Days`;
-            document.getElementById('dash-budget').innerText = budget;
+            document.getElementById('dash-budget').innerText = `₹${currentBaseBudget}`;
+            
+            // Update Alternatives Panel labels
+            updateAlternativeLabels(currentBaseBudget);
 
             // Page Transition
             landingPage.classList.remove('active-page');
@@ -237,24 +264,77 @@
             document.getElementById('gallery-container').innerHTML = '';
             document.getElementById('status-logs').innerHTML = '';
             imagesLoaded = false;
-            globalBounds = null;
 
             switchTab('ai'); // Default to AI Plan view
 
             // Start the massive data pipeline
-            await executePipeline(dest, days, budget, interests);
+            await executePipeline(dest, days, currentBaseBudget, interests);
         });
 
         // ==========================================
-        // 3. THE DATA PIPELINE (Talking to FastAPI)
+        // 3. ALTERNATIVE ROUTE LOGIC
+        // ==========================================
+        function updateAlternativeLabels(baseBudget) {
+            document.getElementById('lbl-route-same').innerText = `₹${baseBudget}`;
+            
+            const btnCheap = document.getElementById('btn-route-cheap');
+            if (baseBudget <= 1000) {
+                btnCheap.style.display = 'none'; // Can't go below minimum
+            } else {
+                btnCheap.style.display = 'flex';
+                document.getElementById('lbl-route-cheap').innerText = `₹${baseBudget - 1000}`;
+            }
+            
+            document.getElementById('lbl-route-premium').innerText = `₹${baseBudget + 1000}`;
+        }
+
+        async function loadAlternativeRoute(type) {
+            let newBudget = currentBaseBudget;
+            
+            if (type === 'cheap') {
+                newBudget = Math.max(1000, currentBaseBudget - 1000);
+                currentModifier = " Focus strictly on highly economical, budget-friendly options.";
+            } else if (type === 'premium') {
+                newBudget = currentBaseBudget + 1000;
+                currentModifier = " Focus strictly on premium, luxurious, and high-end experiences.";
+            } else {
+                currentModifier = " Provide a completely different alternative itinerary with entirely new places to visit, keeping the budget constraint in mind.";
+            }
+
+            currentBaseBudget = newBudget; // Set the new baseline
+
+            // Update UI Sidebar
+            document.getElementById('dash-budget').innerText = `₹${currentBaseBudget}`;
+            updateAlternativeLabels(currentBaseBudget);
+            
+            // Reset content and switch tab back to see loading process
+            switchTab('ai');
+            document.getElementById('ai-streaming-content').innerHTML = '';
+            document.getElementById('gallery-container').innerHTML = '';
+            document.getElementById('status-logs').innerHTML = '';
+            imagesLoaded = false;
+            
+            // Grab base form values and execute
+            const dest = document.getElementById('destination').value.trim();
+            const days = document.getElementById('days').value;
+            const interests = document.getElementById('interests').value + currentModifier;
+            
+            await executePipeline(dest, days, currentBaseBudget, interests);
+        }
+
+        // ==========================================
+        // 4. THE DATA PIPELINE (Talking to FastAPI)
         // ==========================================
         async function executePipeline(dest, days, budget, interests) {
             try {
+                // Ensure budget string format for AI
+                const budgetString = typeof budget === 'number' ? `₹${budget}` : budget;
+
                 logStatus('Contacting Gemini AI for Itinerary...');
                 const aiResponse = await fetch(`${BACKEND_URL}/api/itinerary`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ destination: dest, days: parseInt(days), budget: budget, interests: interests })
+                    body: JSON.stringify({ destination: dest, days: parseInt(days), budget: budgetString, interests: interests })
                 });
                 
                 if (!aiResponse.ok) {
@@ -263,9 +343,10 @@
                 }
                 
                 globalItineraryData = await aiResponse.json();
-                logStatus('AI Itinerary Received. Parsing data...');
                 
-                // ADDED: Actually call the function to draw the text on the screen!
+                logStatus('AI Itinerary Received. Parsing data...');
+
+                // STEP A: Render AI Data to Screen
                 renderAIPlan(globalItineraryData);
 
                 // STEP B: Process Mapbox Routing (Extract places -> Geocode -> Route)
@@ -279,16 +360,18 @@
         }
 
         // ==========================================
-        // 4. PROGRESSIVE AI RENDERING
+        // 5. PROGRESSIVE RENDERING & MAPBOX
         // ==========================================
-       function renderAIPlan(data) {
+        function renderAIPlan(data) {
             const container = document.getElementById('ai-streaming-content');
             container.innerHTML = '';
             (data.days || []).forEach(day => {
                 const div = document.createElement('div');
-                div.className = "bg-slate-800/60 p-6 rounded-xl border border-slate-700";
-                div.innerHTML = `<h3 class="text-lg font-bold text-sky-400">Day ${day.day_number}: ${day.theme}</h3>
-                                 <ul class="text-sm mt-2 space-y-2">${(day.activities||[]).map(a => `<li><span class="font-bold text-white">${a.real_place_name}:</span> ${a.description}</li>`).join('')}</ul>`;
+                div.className = "bg-slate-800/60 p-4 md:p-6 rounded-xl border border-slate-700";
+                div.innerHTML = `<h3 class="text-base md:text-lg font-bold text-sky-400">Day ${day.day_number}: ${day.theme}</h3>
+                                 <ul class="text-xs md:text-sm mt-3 md:mt-4 space-y-2">
+                                     ${(day.activities||[]).map(a => `<li><strong class="text-white">${a.real_place_name}:</strong> ${a.description}</li>`).join('')}
+                                 </ul>`;
                 container.appendChild(div);
             });
         }
@@ -313,7 +396,7 @@
                     const res = await fetch(`${BACKEND_URL}/api/geocode/${encodeURIComponent(act.real_place_name)}?destination=${encodeURIComponent(dest)}`);
                     const json = await res.json();
                     
-                    if (json.coordinates && json.coordinates[0] !== 0) {
+                    if (json.coordinates) {
                         validCoords.push({ name: act.real_place_name, coords: json.coordinates });
                     }
                 } catch (e) {
@@ -334,9 +417,14 @@
                     markers.push(marker);
                 });
 
-                // CHANGED: Store bounds globally so they can be applied when the map is actually visible
-                globalBounds = new mapboxgl.LngLatBounds();
-                validCoords.forEach(c => globalBounds.extend(c.coords));
+                // Focus Camera smoothly!
+                const bounds = new mapboxgl.LngLatBounds(validCoords[0].coords, validCoords[0].coords);
+                validCoords.forEach(c => bounds.extend(c.coords));
+                
+                // IMPORTANT: mapbox fitBounds needs a slight delay if the map container was just made visible
+                setTimeout(() => {
+                    map.fitBounds(bounds, { padding: 50, duration: 2000, maxZoom: 14 });
+                }, 300);
                 
                 logStatus('Map Routing Complete!', false, true);
             } else {
@@ -390,14 +478,9 @@
             document.querySelectorAll('.view-section').forEach(view => view.classList.remove('active'));
             document.getElementById(`view-${tabName}`).classList.add('active');
             
-            // CHANGED: Delay the bounds zoom until the map is visible to fix the 0x0 size glitch!
+            // Mapbox 0x0 bug fix - resize when container becomes visible
             if (tabName === 'map' && map) {
-                setTimeout(() => {
-                    map.resize();
-                    if (globalBounds) {
-                        map.fitBounds(globalBounds, { padding: 80, maxZoom: 14, duration: 1500 });
-                    }
-                }, 100);
+                setTimeout(() => map.resize(), 100);
             }
             if (tabName === 'gallery') fetchGalleryImages();
         };
@@ -408,25 +491,33 @@
             const statText = document.getElementById('status-text');
             
             list.innerHTML += `<li class="${isError ? 'text-red-400' : 'text-slate-400'}">${msg}</li>`;
-            list.parentElement.scrollTop = list.parentElement.scrollHeight; // Auto-scroll
+            list.scrollTop = list.scrollHeight; // Auto-scroll logs
             
             if (done) {
                 spinner.classList.add('hidden');
                 statText.innerText = 'Process Complete';
                 statText.classList.replace('text-sky-400', 'text-emerald-400');
+                
+                if (isError) statText.classList.replace('text-emerald-400', 'text-red-400');
             } else {
                 spinner.classList.remove('hidden');
                 statText.innerText = 'Processing...';
                 statText.classList.replace('text-emerald-400', 'text-sky-400');
+                statText.classList.replace('text-red-400', 'text-sky-400');
             }
         }
-        
+
         // Back button to reset
         document.getElementById('backBtn').addEventListener('click', () => {
             plannerPage.classList.remove('active-page');
             plannerPage.classList.add('hidden-page');
             landingPage.classList.remove('hidden-page');
             landingPage.classList.add('active-page');
+            
+            if (map) {
+                markers.forEach(m => m.remove());
+                markers = [];
+            }
         });
     </script>
 </body>

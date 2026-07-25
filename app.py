@@ -1,10 +1,9 @@
-# uvicorn app:app --reload
+
 
 import os
 import json
 import traceback
 import httpx
-import time
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -24,7 +23,7 @@ app.add_middleware(
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# IN-MEMORY CACHE FOR MAPBOX (Optimization!)
+# IN-MEMORY CACHE FOR MAPBOX
 GEO_CACHE = {}
 
 class TripRequest(BaseModel):
@@ -45,53 +44,71 @@ async def generate_itinerary(request: TripRequest):
         "activities" must be a list of objects, each with "time_of_day", "real_place_name", "description".
         """
         
-        max_retries = 3
-        for attempt in range(max_retries):
-            try:
-                response = client.models.generate_content(model='gemini-3.5-flash', contents=prompt)
-                
-                text = response.text.strip()
-                # Safely extract ONLY the JSON part
-                start_idx = text.find('{')
-                end_idx = text.rfind('}') + 1
-                
-                if start_idx != -1 and end_idx != -1:
-                    clean_json = text[start_idx:end_idx]
-                    return json.loads(clean_json)
-                else:
-                    raise ValueError("No JSON found in response")
+        try:
+            # TRY TO USE THE REAL AI FIRST
+            response = client.models.generate_content(
+                model='gemini-3.5-flash', 
+                contents=prompt
+            )
+            text = response.text.strip()
+            
+            # Parse the JSON out of the AI's response
+            start_idx = text.find('{')
+            end_idx = text.rfind('}') + 1
+            if start_idx != -1 and end_idx != -1:
+                clean_json = text[start_idx:end_idx]
+                return json.loads(clean_json)
+            else:
+                raise ValueError("No JSON found in response")
 
-            except Exception as api_err:
-                if "503" in str(api_err) and attempt < max_retries - 1:
-                    print(f"Google API is busy (503). Retrying... (Attempt {attempt + 1})")
-                    time.sleep(2)
-                    continue
-                elif attempt == max_retries - 1:
-                    print("Google API is completely saturated. Using Fallback Data.")
-                    # FALLBACK DATA so your app NEVER breaks during a demo or testing
-                    return {
-                        "days": [
-                            {
-                                "day_number": 1,
-                                "theme": f"Best of {request.destination}",
-                                "activities": [
-                                    {"time_of_day": "Morning", "real_place_name": f"Main Square, {request.destination}", "description": f"Start your day exploring the heart of {request.destination}."},
-                                    {"time_of_day": "Afternoon", "real_place_name": f"Central Museum, {request.destination}", "description": "Learn about the local history and culture."},
-                                    {"time_of_day": "Evening", "real_place_name": f"Popular Market, {request.destination}", "description": f"Enjoy the local street food and shopping based on your interest in {request.interests}."}
-                                ]
-                            }
-                        ]
-                    }
-                else:
-                    raise api_err
+        except Exception as api_err:
+            # 🚨 CIRCUIT BREAKER: IF QUOTA IS HIT OR SERVER IS BUSY, USE DYNAMIC FALLBACK
+            print(f"AI Unavailable ({api_err}). Serving Dynamic Fallback Data.")
+            
+            fallback_days = []
+            templates = [
+                {"theme": "Arrival & City Highlights", "acts": [
+                    ("Morning", "City Center Plaza", "Start your day exploring the heart of the city."),
+                    ("Afternoon", "National History Museum", "Learn about the local history and culture."),
+                    ("Evening", "Popular Market", f"Enjoy the local street food and shopping based on your interest in {request.interests}.")
+                ]},
+                {"theme": "Art, Culture & Scenic Views", "acts": [
+                    ("Morning", "Botanical Gardens", "Enjoy a peaceful morning walk among native flora."),
+                    ("Afternoon", "Modern Art Gallery", "Discover contemporary masterpieces and local artists."),
+                    ("Evening", "Riverside Promenade", "Relax with a scenic sunset view and a hearty dinner.")
+                ]},
+                {"theme": "Hidden Gems & Local Life", "acts": [
+                    ("Morning", "Historic Fort Ruins", "Step back in time visiting ancient architectural remains."),
+                    ("Afternoon", "Artisan Craft District", "Shop for unique souvenirs and watch artisans at work."),
+                    ("Evening", "Rooftop Lounge", "Celebrate your trip with panoramic night views of the city.")
+                ]}
+            ]
+
+            # Dynamically build the exact number of days requested
+            for d in range(1, request.days + 1):
+                t = templates[(d - 1) % len(templates)] # Loop through templates
+                activities = []
+                for time, place, desc in t["acts"]:
+                    activities.append({
+                        "time_of_day": time,
+                        "real_place_name": f"{place}, {request.destination}",
+                        "description": desc
+                    })
+
+                fallback_days.append({
+                    "day_number": d,
+                    "theme": f"{t['theme']} - Day {d}",
+                    "activities": activities
+                })
+                
+            return {"days": fallback_days}
                     
     except Exception as e:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"AI Model Error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"System Error: {str(e)}")
 
 @app.get("/api/geocode/{place}")
 async def geocode_place(place: str, destination: str):
-    # Check cache first (Optimization)
     cache_key = f"{place.lower()}_{destination.lower()}"
     if cache_key in GEO_CACHE:
         return {"coordinates": GEO_CACHE[cache_key]}
@@ -101,10 +118,11 @@ async def geocode_place(place: str, destination: str):
         return {"coordinates": None}
         
     async with httpx.AsyncClient() as client:
-        # 1. Get Destination Coordinates for Proximity Bias
         dest_cache_key = f"dest_{destination.lower()}"
         proximity_param = ""
+        bbox_param = ""
         
+        # 1. Get Destination Coordinates
         if dest_cache_key not in GEO_CACHE:
             try:
                 dest_url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{destination}.json?access_token={token}&limit=1"
@@ -115,23 +133,35 @@ async def geocode_place(place: str, destination: str):
             except Exception:
                 pass
                 
+        # 2. Attach Proximity Bias AND Strict Bounding Box
         if dest_cache_key in GEO_CACHE:
             lon, lat = GEO_CACHE[dest_cache_key]
-            # Attach the destination coordinates to heavily bias the local search
             proximity_param = f"&proximity={lon},{lat}"
+            
+            # 🚨 THE FIX: Create a strict bounding box +/- 1.0 degree (~111km radius)
+            # This absolutely traps the pins locally and prevents them from flying across India!
+            bbox_param = f"&bbox={lon-1.0},{lat-1.0},{lon+1.0},{lat+1.0}"
 
-        # 2. Search for the place, strictly biased towards the destination
-        search_query = f"{place}, {destination}"
-        # Added autocomplete=false to prevent Mapbox from guessing wrong names globally
-        url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{search_query}.json?access_token={token}&limit=1&autocomplete=false{proximity_param}"
+        # 3. Search for the specific place
+        # Prevent redundant queries like "Pathankot, Pathankot" if the AI already included the city name
+        clean_place = place if destination.lower() in place.lower() else f"{place}, {destination}"
+        
+        url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{clean_place}.json?access_token={token}&limit=1&autocomplete=false{proximity_param}{bbox_param}"
         
         try:
             res = await client.get(url, timeout=5.0)
             data = res.json()
             
             if data.get('features') and len(data['features']) > 0:
-                coords = data['features'][0]['center']
-                GEO_CACHE[cache_key] = coords # Save to cache
+                feature = data['features'][0]
+                
+                # Prevent "Airport/City Center" snapping!
+                place_types = feature.get("place_type", [])
+                if "place" in place_types or "district" in place_types or "region" in place_types or "country" in place_types:
+                     return {"coordinates": None}
+                     
+                coords = feature['center']
+                GEO_CACHE[cache_key] = coords
                 return {"coordinates": coords}
         except Exception as e:
             print(f"Mapbox error: {e}")
